@@ -27,10 +27,15 @@ class AiToolResult {
 }
 
 class AiWriteActionReceipt {
-  const AiWriteActionReceipt({required this.confirmation, required this.undo});
+  const AiWriteActionReceipt({
+    required this.confirmation,
+    required this.undo,
+    this.newBalance,
+  });
 
   final String confirmation;
   final Future<void> Function() undo;
+  final int? newBalance;
 }
 
 class AiToolRouter {
@@ -84,7 +89,9 @@ class AiToolRouter {
     final wantsTodos = _containsAny(normalizedMessage, const [
       'tugas',
       'todo',
+      'todolist',
       'to-do',
+      'to do list',
       'deadline',
       'jadwal',
       'kalender',
@@ -202,12 +209,21 @@ class AiToolRouter {
     final transactionId = type == 'in'
         ? await _financeService.addIncome(accountId, amount, reason)
         : await _financeService.addExpense(accountId, amount, reason);
+    final updatedAccounts = await _financeService.getAllAccounts();
+    final updatedAccount = updatedAccounts.firstWhere(
+      (item) => item.id == accountId,
+      orElse: () => throw StateError(
+        'Saldo tabungan tidak ditemukan setelah mutasi disimpan.',
+      ),
+    );
     AppDataRefreshNotifier.instance.notifyDataChanged();
 
     return AiWriteActionReceipt(
       confirmation:
-          'Saldo ${account.name} ${type == 'in' ? '+' : '-'}'
-          '${formatRupiah(amount)} (Alasan: $reason) berhasil dicatat.',
+          'Mutasi ${type == 'in' ? 'pemasukan' : 'pengeluaran'} '
+          '${formatRupiah(amount)} pada ${account.name} '
+          '(Alasan: $reason) berhasil dicatat.',
+      newBalance: updatedAccount.balance,
       undo: () async {
         await _financeService.undoTransaction(accountId, transactionId);
         AppDataRefreshNotifier.instance.notifyDataChanged();
@@ -409,7 +425,7 @@ class AiToolRouter {
   bool _hasExplicitWriteIntent(Object? tool, String message) {
     final normalized = message.toLowerCase();
     final requestsChange = RegExp(
-      r'\b(tambah(?:kan)?|catat(?:kan)?|rekam|simpan|masukkan|setor|'
+      r'\b(tambah(?:kan)?|catat(?:kan)?|absen|rekam|simpan|masukkan|setor|'
       r'kurangi|keluarkan|ingatkan|jadwalkan)\b',
     ).hasMatch(normalized);
     final asksForAdvice = RegExp(
@@ -447,7 +463,9 @@ class AiToolRouter {
         return _containsAny(normalized, const [
           'tugas',
           'todo',
+          'todolist',
           'to-do',
+          'to do list',
           'kerjakan',
           'ingatkan',
           'jadwalkan',

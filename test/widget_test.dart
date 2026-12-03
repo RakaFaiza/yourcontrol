@@ -199,10 +199,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Raka Faiza Billah | RF Digital Studio'),
-      findsOneWidget,
-    );
+    expect(find.text('Raka Faiza Billah | RF Digital Studio'), findsOneWidget);
     expect(
       find.textContaining('studio kreatif digital milik Raka Faiza Billah'),
       findsOneWidget,
@@ -550,6 +547,76 @@ void main() {
     );
   });
 
+  test('Eka action parser recovers explicit habit commands without a tag', () {
+    final parsed = EkaActionParser.parse(
+      'Kebiasaan ini membantu menjaga konsistensi.\n\n'
+      'Kebiasaan ini membantu menjaga konsistensi.',
+      userMessage: 'Absen habit berdoa karena selesai tepat waktu',
+    );
+
+    expect(parsed.action, {
+      'tool': 'log_habit',
+      'habit_name': 'berdoa',
+      'reason': 'selesai tepat waktu',
+    });
+    expect(parsed.visibleText, 'Kebiasaan ini membantu menjaga konsistensi.');
+  });
+
+  test(
+    'Eka action parser saves explicit to-do list commands without a tag',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      const userMessage = 'Tambahkan ke to do list besok rapikan portofolio';
+      final parsed = EkaActionParser.parse(
+        '1. Rapikan portofolio besok.\n2. Siapkan bahan portofolio.',
+        userMessage: userMessage,
+      );
+      final now = DateTime.now();
+      final tomorrow = DateFormat(
+        'yyyy-MM-dd',
+      ).format(DateTime(now.year, now.month, now.day + 1));
+
+      expect(parsed.action?['tool'], 'add_todo');
+      expect(parsed.action?['title'], 'rapikan portofolio');
+      expect(parsed.action?['due_date'], tomorrow);
+
+      final todoService = _WriteTodoService();
+      final router = AiToolRouter(
+        settingsService: SettingsAndBackupService(),
+        todoService: todoService,
+      );
+      final routed = await router.route(userMessage);
+      expect(routed.directResponse, isNull);
+      expect(routed.injectedContext, isNotNull);
+
+      await router.executeWriteAction(parsed.action!, userMessage: userMessage);
+      expect(todoService.title, 'rapikan portofolio');
+      expect(todoService.dueDate, tomorrow);
+
+      final aliasCases = [
+        (
+          message: 'Buat to do list 2026-12-10 rapikan portofolio',
+          title: 'rapikan portofolio',
+          dueDate: '2026-12-10',
+        ),
+        (
+          message: 'Catat todolist bayar tagihan',
+          title: 'bayar tagihan',
+          dueDate: DateFormat('yyyy-MM-dd').format(now),
+        ),
+      ];
+      for (final testCase in aliasCases) {
+        final aliasParsed = EkaActionParser.parse(
+          'Sudah saya catat.',
+          userMessage: testCase.message,
+        );
+        expect(aliasParsed.action?['tool'], 'add_todo');
+        expect(aliasParsed.action?['title'], testCase.title);
+        expect(aliasParsed.action?['due_date'], testCase.dueDate);
+      }
+    },
+  );
+
   test('Eka persona includes the official creator and app purpose', () {
     expect(
       LocalLlmEngine.systemPersona,
@@ -557,6 +624,14 @@ void main() {
     );
     expect(LocalLlmEngine.systemPersona, contains('100% kendali pribadi'));
     expect(LocalLlmEngine.systemPersona, contains('YouTube, Instagram'));
+    expect(
+      LocalLlmEngine.systemPersona,
+      contains('Tambahkan to do list besok rapikan portofolio'),
+    );
+    expect(
+      LocalLlmEngine.systemPersona,
+      contains('bukan membuat daftar bernomor di chat'),
+    );
   });
 
   test('finance write tool selects primary wallet and supports undo', () async {
@@ -578,9 +653,34 @@ void main() {
     expect(financeService.amount, 5000);
     expect(financeService.reason, 'Catatan via Eka');
     expect(receipt.confirmation, contains('Rp 5.000'));
+    expect(receipt.newBalance, 105000);
     await receipt.undo();
     expect(financeService.undoneTransactionId, 123);
   });
+
+  test(
+    'finance write receipt reports the refreshed balance after expense',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final financeService = _WriteFinanceService()..balance = 110000;
+      final router = AiToolRouter(
+        settingsService: SettingsAndBackupService(),
+        financeService: financeService,
+      );
+
+      final receipt = await router.executeWriteAction({
+        'tool': 'manage_finance',
+        'wallet_name': 'Tabungan Utama',
+        'type': 'out',
+        'amount': 12000,
+        'reason': 'beli makan',
+      }, userMessage: 'Kurangi 12000 dari tabungan utama untuk beli makan');
+
+      expect(financeService.balance, 98000);
+      expect(receipt.newBalance, 98000);
+      expect(receipt.confirmation, isNot(contains('110000')));
+    },
+  );
 
   test('habit and todo write tools record data and allow undo', () async {
     SharedPreferences.setMockInitialValues({});
@@ -617,6 +717,27 @@ void main() {
     );
     await todoReceipt.undo();
     expect(todoService.deletedTodoId, 55);
+  });
+
+  test('habit fallback action executes through the write router', () async {
+    SharedPreferences.setMockInitialValues({});
+    final habitService = _WriteHabitService();
+    final router = AiToolRouter(
+      settingsService: SettingsAndBackupService(),
+      habitService: habitService,
+    );
+    final parsed = EkaActionParser.parse(
+      'Berhasil, pertahankan kebiasaan baikmu.',
+      userMessage: 'Absen habit menabung karena sisihkan uang jajan',
+    );
+
+    await router.executeWriteAction(
+      parsed.action!,
+      userMessage: 'Absen habit menabung karena sisihkan uang jajan',
+    );
+
+    expect(habitService.recordedHabitId, 7);
+    expect(habitService.recordedReason, 'sisihkan uang jajan');
   });
 
   test(
@@ -742,10 +863,7 @@ void main() {
     );
     expect(find.text('Tentang Aplikasi'), findsOneWidget);
     expect(find.text('Your Control v5.4.3'), findsOneWidget);
-    expect(
-      find.text('Raka Faiza Billah | RF Digital Studio'),
-      findsOneWidget,
-    );
+    expect(find.text('Raka Faiza Billah | RF Digital Studio'), findsOneWidget);
     expect(
       find.textContaining('studio kreatif digital milik Raka Faiza Billah'),
       findsOneWidget,
@@ -758,6 +876,12 @@ class _WriteTodoService extends TodoService {
   String? title;
   String? dueDate;
   int? deletedTodoId;
+
+  @override
+  Future<List<TodoModel>> getActiveTodos({String? query}) async => [];
+
+  @override
+  Future<List<TodoModel>> getCompletedTodos({String? query}) async => [];
 
   @override
   Future<int> addTodo(String title, String dueDate) async {
@@ -778,13 +902,14 @@ class _WriteFinanceService extends FinanceService {
   int? amount;
   String? reason;
   int? undoneTransactionId;
+  int balance = 100000;
 
   @override
   Future<List<SavingsAccountModel>> getAllAccounts() async => [
     SavingsAccountModel(
       id: 1,
       name: 'Tabungan Utama',
-      balance: 100000,
+      balance: balance,
       createdAt: DateTime.utc(2026, 12, 1),
     ),
     SavingsAccountModel(
@@ -800,6 +925,7 @@ class _WriteFinanceService extends FinanceService {
     this.accountId = accountId;
     this.amount = amount;
     this.reason = reason;
+    balance += amount;
     return 123;
   }
 
@@ -808,6 +934,7 @@ class _WriteFinanceService extends FinanceService {
     this.accountId = accountId;
     this.amount = amount;
     this.reason = reason;
+    balance -= amount;
     return 124;
   }
 

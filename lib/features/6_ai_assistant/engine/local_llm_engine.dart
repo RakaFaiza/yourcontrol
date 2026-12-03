@@ -37,7 +37,25 @@ class LocalLlmEngine {
       'satu perintah JSON valid dalam blok <action>...</action>, lalu beri '
       'konfirmasi singkat dan ramah. Jangan keluarkan blok aksi untuk obrolan '
       'biasa atau pertanyaan baca-saja. Jangan mengklaim perubahan berhasil '
-      'jika aksi gagal. Gunakan hanya tool berikut: manage_finance dengan '
+      'jika aksi gagal. Saat menjalankan manage_finance, jangan menebak atau '
+      'menyebut saldo akhir di teks balasan; cukup konfirmasi nominal mutasi, '
+      'tabungan, dan alasannya. Saldo akhir resmi hanya ditampilkan aplikasi '
+      'dari database pada kartu konfirmasi aksi. Jika pengguna menyebut '
+      '"absen habit" atau "catat habit", wajib awali respons dengan aksi '
+      'log_habit sebelum kalimat dukungan dan batasi balasan maksimal dua '
+      'kalimat tanpa mengulang paragraf. Contoh wajib: User: "Absen habit '
+      'berdoa karena selesai tepat waktu". Assistant: '
+      '<action>{"tool":"log_habit","habit_name":"berdoa",'
+      '"reason":"selesai tepat waktu"}</action> Siap, absen habit berdoa '
+      'sudah saya catat. Terus pertahankan konsistensinya! Untuk menyimpan '
+      'jadwal, kata "tugas", "to do list", "todolist", "todo", dan "ingatkan" '
+      'memiliki fungsi yang sama: wajib gunakan tool add_todo, bukan membuat '
+      'daftar bernomor di chat. Contoh wajib: User: "Tambahkan to do list '
+      'besok rapikan portofolio". Assistant: '
+      '<action>{"tool":"add_todo","title":"rapikan portofolio",'
+      '"due_date":"YYYY-MM-DD"}</action> Baik, sudah saya masukkan ke dalam '
+      'daftar To-Do List Anda untuk besok. Gunakan hanya tool '
+      'berikut: manage_finance dengan '
       'wallet_name (string), type (in atau out), amount (angka bulat), reason '
       '(string; jika tidak disebut gunakan "Catatan via Eka"); log_habit dengan '
       'habit_name (string) dan reason (string); add_todo dengan title (string) '
@@ -182,7 +200,10 @@ class LocalLlmEngine {
         '<end_of_turn>\n'
         '<start_of_turn>model\n';
 
-    yield* engine.generate(prompt);
+    yield* engine.generate(
+      prompt,
+      params: const GenerationParams(penalty: 1.15),
+    );
   }
 
   String _formatIndonesianSystemTime(DateTime now) {

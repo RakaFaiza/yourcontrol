@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
+import '../../../core/utils/formatters.dart';
 import '../../5_settings/services/backup_service.dart';
 import '../engine/local_llm_engine.dart';
 import '../tools/eka_action_parser.dart';
@@ -253,7 +254,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
           }
         }
         final completeResponse = responseBuffer.toString();
-        final parsedResponse = EkaActionParser.parse(completeResponse);
+        final parsedResponse = EkaActionParser.parse(
+          completeResponse,
+          userMessage: userMessage,
+        );
         var cleanedResponse = _cleanTextForDisplayAndSpeech(
           parsedResponse.visibleText,
         );
@@ -920,6 +924,17 @@ class _ActionStatusCard extends StatelessWidget {
             Text(
               feedback!,
               style: TextStyle(color: color, fontSize: 11),
+            ),
+          ],
+          if (succeeded && receipt!.newBalance != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Saldo akhir: ${formatRupiah(receipt!.newBalance!)}',
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
           if (succeeded && !isUndone) ...[
