@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../models/creator_identity.dart';
 import '../services/user_profile_service.dart';
 
 class UserIdentityScreen extends StatefulWidget {
@@ -110,6 +111,8 @@ class _UserIdentityScreenState extends State<UserIdentityScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const _CreatorIdentityCard(),
+                    const SizedBox(height: 16),
+                    const _IdentityPhilosophyCard(),
                     const SizedBox(height: 26),
                     Text(
                       'Profil Pengguna Aktif',
@@ -183,8 +186,6 @@ class _UserIdentityScreenState extends State<UserIdentityScreen> {
 class _CreatorIdentityCard extends StatelessWidget {
   const _CreatorIdentityCard();
 
-  static const String _patentCreator = 'Raka Faiza Billah';
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -228,15 +229,26 @@ class _CreatorIdentityCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            _patentCreator,
+            CreatorIdentity.attribution,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: Colors.white,
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: 8),
+          Text(
+            CreatorIdentity.studioDescription,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 12,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(
             'Pencipta aplikasi • Arsitek sistem • Hak cipta',
             style: TextStyle(
@@ -252,6 +264,53 @@ class _CreatorIdentityCard extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.78),
               fontSize: 11,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IdentityPhilosophyCard extends StatelessWidget {
+  const _IdentityPhilosophyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.lock_outline_rounded, color: AppColors.midBlue),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Filosofi & Tujuan Your Control',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 10),
+          Text(
+            CreatorIdentity.appPhilosophy,
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.5,
             ),
           ),
         ],

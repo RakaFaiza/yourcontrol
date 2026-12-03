@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/app_data_refresh_notifier.dart';
 import '../models/todo_model.dart';
 import '../services/todo_service.dart';
 
@@ -27,10 +28,17 @@ class _TodoScreenState extends State<TodoScreen> {
     super.initState();
     _todoService = widget.todoService ?? TodoService();
     _updateTodoFutures();
+    AppDataRefreshNotifier.instance.addListener(_handleDataChanged);
+  }
+
+  void _handleDataChanged() {
+    if (!mounted) return;
+    setState(_updateTodoFutures);
   }
 
   @override
   void dispose() {
+    AppDataRefreshNotifier.instance.removeListener(_handleDataChanged);
     _searchController.dispose();
     super.dispose();
   }

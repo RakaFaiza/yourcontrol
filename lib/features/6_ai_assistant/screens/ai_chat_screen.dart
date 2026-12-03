@@ -9,6 +9,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../5_settings/services/backup_service.dart';
 import '../engine/local_llm_engine.dart';
+import '../tools/eka_action_parser.dart';
 import '../tools/ai_tool_router.dart';
 import '../../7_floating_eka/services/wake_phrase_executor.dart';
 
@@ -242,7 +243,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   const Duration(milliseconds: 60) ||
               tokenCountSinceUpdate >= 2) {
             _streamingText.value = _cleanTextForDisplayAndSpeech(
-              responseBuffer.toString(),
+                  EkaActionParser.visibleTextForStreaming(
+                    responseBuffer.toString(),
+                  ),
             );
             lastUiUpdate = now;
             tokenCountSinceUpdate = 0;
@@ -250,9 +253,35 @@ class _AiChatScreenState extends State<AiChatScreen> {
           }
         }
         final completeResponse = responseBuffer.toString();
-        final cleanedResponse = _cleanTextForDisplayAndSpeech(completeResponse);
+        final parsedResponse = EkaActionParser.parse(completeResponse);
+        var cleanedResponse = _cleanTextForDisplayAndSpeech(
+          parsedResponse.visibleText,
+        );
+        AiWriteActionReceipt? actionReceipt;
+        var actionError = parsedResponse.error;
+
+        final action = parsedResponse.action;
+        if (action != null) {
+          try {
+            actionReceipt = await _toolRouter.executeWriteAction(
+              action,
+              userMessage: userMessage,
+            );
+          } catch (error) {
+            actionError = 'Aksi tidak dijalankan: $error';
+            cleanedResponse = 'Aku belum mencatat perubahan tersebut.';
+          }
+        } else if (actionError != null) {
+          cleanedResponse = 'Aku belum mencatat perubahan tersebut.';
+        }
+
         _streamingText.value = cleanedResponse;
-        _updateAssistantMessage(assistantIndex, cleanedResponse);
+        _updateAssistantMessage(
+          assistantIndex,
+          cleanedResponse,
+          actionReceipt: actionReceipt,
+          actionError: actionError,
+        );
       }
 
       if (!mounted) return;
@@ -283,15 +312,55 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _scrollToBottom();
   }
 
-  void _updateAssistantMessage(int index, String text) {
+  void _updateAssistantMessage(
+    int index,
+    String text, {
+    AiWriteActionReceipt? actionReceipt,
+    String? actionError,
+  }) {
     if (!mounted || index >= _messages.length) return;
     setState(() {
       _messages[index] = _ChatMessage(
         text: _cleanTextForDisplayAndSpeech(text),
         isUser: false,
+        actionReceipt: actionReceipt,
+        actionError: actionError,
       );
     });
     _scrollToBottom();
+  }
+
+  Future<void> _undoAction(int index) async {
+    if (index >= _messages.length) return;
+    final message = _messages[index];
+    final receipt = message.actionReceipt;
+    if (receipt == null || message.isUndoing || message.actionUndone) return;
+
+    setState(() {
+      _messages[index] = message.copyWith(
+        isUndoing: true,
+        actionFeedback: null,
+      );
+    });
+    try {
+      await receipt.undo();
+      if (!mounted) return;
+      setState(() {
+        _messages[index] = _messages[index].copyWith(
+          isUndoing: false,
+          actionUndone: true,
+          actionFeedback: 'Perubahan berhasil dibatalkan.',
+        );
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _messages[index] = _messages[index].copyWith(
+          isUndoing: false,
+          actionFeedback: 'Undo gagal: $error',
+        );
+      });
+    }
   }
 
   Future<void> _startListening() async {
@@ -560,6 +629,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   final message = _messages[index];
                   return _MessageBubble(
                     message: message,
+                    onUndoAction: () => _undoAction(index),
                     isStreaming:
                         _isStreamingResponse &&
                         index == _messages.length - 1 &&
@@ -590,10 +660,43 @@ class _AiChatScreenState extends State<AiChatScreen> {
 }
 
 class _ChatMessage {
-  const _ChatMessage({required this.text, required this.isUser});
+  const _ChatMessage({
+    required this.text,
+    required this.isUser,
+    this.actionReceipt,
+    this.actionError,
+    this.actionFeedback,
+    this.actionUndone = false,
+    this.isUndoing = false,
+  });
 
   final String text;
   final bool isUser;
+  final AiWriteActionReceipt? actionReceipt;
+  final String? actionError;
+  final String? actionFeedback;
+  final bool actionUndone;
+  final bool isUndoing;
+
+  _ChatMessage copyWith({
+    String? text,
+    bool? isUser,
+    AiWriteActionReceipt? actionReceipt,
+    String? actionError,
+    String? actionFeedback,
+    bool? actionUndone,
+    bool? isUndoing,
+  }) {
+    return _ChatMessage(
+      text: text ?? this.text,
+      isUser: isUser ?? this.isUser,
+      actionReceipt: actionReceipt ?? this.actionReceipt,
+      actionError: actionError ?? this.actionError,
+      actionFeedback: actionFeedback,
+      actionUndone: actionUndone ?? this.actionUndone,
+      isUndoing: isUndoing ?? this.isUndoing,
+    );
+  }
 }
 
 class _TtsVoice {
@@ -648,12 +751,14 @@ class _BlinkingCursorState extends State<_BlinkingCursor>
 class _MessageBubble extends StatelessWidget {
   const _MessageBubble({
     required this.message,
+    required this.onUndoAction,
     required this.isStreaming,
     required this.streamingText,
     required this.onReplay,
   });
 
   final _ChatMessage message;
+  final VoidCallback onUndoAction;
   final bool isStreaming;
   final ValueNotifier<String> streamingText;
   final VoidCallback? onReplay;
@@ -736,6 +841,108 @@ class _MessageBubble extends StatelessWidget {
                 size: 20,
               ),
             ),
+          if (!message.isUser &&
+              (message.actionReceipt != null || message.actionError != null))
+            _ActionStatusCard(
+              receipt: message.actionReceipt,
+              error: message.actionError,
+              feedback: message.actionFeedback,
+              isUndone: message.actionUndone,
+              isUndoing: message.isUndoing,
+              onUndo: onUndoAction,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionStatusCard extends StatelessWidget {
+  const _ActionStatusCard({
+    required this.receipt,
+    required this.error,
+    required this.feedback,
+    required this.isUndone,
+    required this.isUndoing,
+    required this.onUndo,
+  });
+
+  final AiWriteActionReceipt? receipt;
+  final String? error;
+  final String? feedback;
+  final bool isUndone;
+  final bool isUndoing;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final succeeded = receipt != null;
+    final color = succeeded ? AppColors.success : const Color(0xFFB45309);
+    return Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.84,
+      ),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: succeeded ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: succeeded ? const Color(0xFFBBF7D0) : const Color(0xFFFDE68A),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                succeeded ? Icons.check_circle_rounded : Icons.info_rounded,
+                size: 18,
+                color: color,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  succeeded ? receipt!.confirmation : error!,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (feedback != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              feedback!,
+              style: TextStyle(color: color, fontSize: 11),
+            ),
+          ],
+          if (succeeded && !isUndone) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: isUndoing ? null : onUndo,
+                icon: isUndoing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.undo_rounded, size: 17),
+                label: const Text('Batalkan / Undo'),
+                style: TextButton.styleFrom(
+                  foregroundColor: color,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

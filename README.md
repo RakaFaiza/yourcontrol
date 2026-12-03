@@ -1,64 +1,56 @@
-# Your Control 🧠📱
+# Your Control
 
-> **100% Offline-First Personal Life Management & Local AI Assistant for Android**
+A 100% offline personal life-management and local AI assistant app for Android, built with Flutter. 
 
-**Your Control** is a modular, privacy-first personal assistant and life-management mobile application built with **Flutter**. Designed to run completely on-device without internet or cloud dependencies, it integrates personal finance tracking, reason-driven habit logging, AES-256 encrypted notes, task management, and an embedded local LLM assistant named **Eka**.
+**Your Control** dirancang untuk memberikan kendali penuh (100% kontrol pribadi) kepada pengguna atas data, kebiasaan, keuangan, dan asisten AI-nya sendiri—tanpa ketergantungan server luar—demi menunjang tujuan hidup dan produktivitas pribadi pengguna secara utuh.
 
----
+## What's Inside (v1.0.2)
 
-## ✨ Key Features (v1.0.1)
+- **Multi-Wallet Finance Tracker**  
+  Manage separate savings accounts (*Tabungan*), log every balance addition or deduction with a mandatory reason, and toggle between the 5 most recent entries or full history.
+- **Reason-Driven Habit Tracker**  
+  Track positive habits (Green) and negative habits (Red). Every check-in requires a short reflection log to help build self-awareness over time.
+- **AES-256 Encrypted Notes**  
+  A local vault where each note is locked with its own individual PIN/password and protected by a 3-step deletion confirmation.
+- **Smart To-Do List**  
+  Date-indexed task manager with quick search and a separate archive for completed tasks.
+- **Eka (Local Offline AI Assistant)**  
+  Runs GGUF models directly on the device via `llama.cpp` with a floating overlay button. As of **v1.0.2**, Eka can read your context and execute write actions—adding finance transactions, logging habit efforts, and scheduling To-Do items—complete with confirmation cards and undo support.
+- **Dual-Identity System**  
+  Keeps creator attribution locked while letting active users customize their own profile, preferred greeting, and personal focus injected into Eka's context.
+- **Manual Local Backup**  
+  One-tap SQLite (`.db`) database export for offline portability.
 
-- **💰 Multi-Wallet Finance Tracker:** Create multiple savings accounts (*Tabungan*), record balance additions or deductions with mandatory reason logs, and toggle between a compact (latest 5 items) or full mutation history view.
-- **🌱 Reason-Driven Habit Tracker:** Track both positive habits (**Green**, higher effort = better) and negative habits (**Red**, lower effort = better) with mandatory reflection logs on every check-in.
-- **🔐 AES-256 Encrypted Vault:** Store confidential personal notes protected by individual per-file PIN/password encryption and a 3-step secure deletion protocol.
-- **✅ Smart To-Do List:** Create date-indexed tasks, search pending items, and review completed task history.
-- **❄️ Eka — Local Offline AI Assistant:** Powered by on-device GGUF models (`llama.cpp`) with a warm, professional executive persona. Accessible via an external floating overlay button to query personal data and assist with daily tasks.
-- **👤 Dual-Identity Architecture:** Separates immutable creator attribution (**Raka Faiza Billah**) from customizable active user profiles injected dynamically into Eka's context.
-- **💾 Local Backup & Export:** One-click manual SQLite database export (`.db`) for full offline data portability.
+## Tech Stack & Hardware Target
 
----
+- **Framework:** Flutter (Dart) using a feature-first modular structure
+- **Storage & Security:** SQLite (`sqflite`), AES-256 encryption, PIN hashing
+- **Local Inference:** Embedded `llama.cpp` (quantized GGUF models)
+- **Tested On:** Tecno Pova 4 (MediaTek Helio G99, 8 GB RAM)
 
-## 🛠️ Tech Stack & Architecture
-
-- **Framework:** Flutter (Dart) — Feature-First Modular Architecture
-- **Local Database:** SQLite (`sqflite`)
-- **Cryptography:** AES-256 Encryption & Secure PIN Hashing
-- **On-Device AI Engine:** Embedded `llama.cpp` (GGUF Quantized Models)
-- **Tested Hardware Benchmark:** MediaTek Helio G99, 8 GB RAM (Tecno Pova 4)
-
-### Project Structure
 ```text
 lib/
-├── core/                  # Shared theme, SQLite database helper, AES-256 security, formatters
+├── core/                  # Theme, SQLite helper, AES-256 security, formatters
 └── features/
-    ├── 0_onboarding/      # Splash, Loading & Dashboard
+    ├── 0_onboarding/      # Splash, loading & dashboard
     ├── 1_todo/            # Task management & history
     ├── 2_finance/         # Multi-wallet savings & reason-logged mutations
-    ├── 3_habit/           # Positive/Negative habit tracking
+    ├── 3_habit/           # Positive/negative habit tracking
     ├── 4_secret_notes/    # Per-file PIN-locked encrypted notes
-    ├── 5_settings/        # System toggles & manual .db backup export
-    ├── 6_ai_assistant/    # Local LLM engine, floating button & query router
-    └── 8_user_identity/   # Creator patent badge & active user profile
+    ├── 5_settings/        # App toggles & manual .db export
+    ├── 6_ai_assistant/    # Local LLM engine, floating overlay & action router
+    └── 8_user_identity/   # Creator attribution & active user profile
 ```
 
----
+## Changelog
 
-## 📋 Version History
+- **v1.0.2** — Added validated write-actions for Eka (finance mutations, habit logs, dated To-Do creation) with confirmation cards, undo, and auto-refresh. Updated creator branding and user-control philosophy.
+- **v1.0.1** — Added dual-identity profile system (`pengguna.png`), refined Eka into a warmer, more natural assistant persona, and made finance mutation history collapsible (5 items max when collapsed).
+- **v1.0.0** — Initial offline release with Multi-Wallet Finance, Habit Tracker, AES-256 Encrypted Vault, To-Do List, manual `.db` backup, and Eka floating assistant.
 
-- **v1.0.0 — Core Foundation:** Initial offline-first release featuring Multi-Wallet Finance, Green/Red Habit Tracker, AES-256 Encrypted Vault with 3-step deletion, To-Do List, Manual `.db` Backup, and Eka local AI with an external floating button.
-- **v1.0.1 — Dual-Identity & UX Refinement:** Added creator/user dual-identity profile system (`pengguna.png`), recalibrated Eka into a warm and professional executive assistant persona, and streamlined finance mutation history with a collapsible view (showing up to 5 latest entries when collapsed).
+## Running Locally
 
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Flutter SDK (`>=3.x`)
-- Android Studio / VS Code with Android SDK & NDK configured
-- Physical Android device (recommended for testing local LLM inference and overlay permissions)
-
-### Installation
-1. Clone this repository:
+1. Clone the repository:
    ```bash
    git clone https://github.com
    cd your_control
@@ -67,16 +59,13 @@ lib/
    ```bash
    flutter pub get
    ```
-3. Place your quantized `.gguf` model into the designated device storage directory or download it via the in-app setup.
-4. Build and run in release mode for optimal on-device AI performance:
+3. Place your quantized `.gguf` model into the designated local storage path on your Android device (or download it via the in-app setup).
+4. Run in release mode for smooth on-device inference:
    ```bash
    flutter run --release
    ```
 
----
+## Author & Creator
 
-## 👨‍💻 Author & Creator
-
-**Raka Faiza Billah**  
-*Creator & System Architect of Your Control*
----
+**Raka Faiza Billah | RF Digital Studio**  
+RF Digital Studio adalah studio kreatif digital milik Raka Faiza Billah sebagai wadah berkarya serta memamerkan berbagai proyek teknologi, aplikasi, dan solusi digital di platform seperti Instagram, YouTube, dan portofolio web resmi.

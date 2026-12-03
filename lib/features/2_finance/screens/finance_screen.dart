@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/app_data_refresh_notifier.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/finance_model.dart';
 import '../services/finance_service.dart';
@@ -41,7 +42,20 @@ class _FinanceScreenState extends State<FinanceScreen> {
   void initState() {
     super.initState();
     _financeService = widget.financeService ?? FinanceService();
+    AppDataRefreshNotifier.instance.addListener(_handleDataChanged);
     unawaited(_loadData());
+  }
+
+  void _handleDataChanged() {
+    if (mounted) {
+      unawaited(_loadData(preferredAccountId: _selectedAccountId));
+    }
+  }
+
+  @override
+  void dispose() {
+    AppDataRefreshNotifier.instance.removeListener(_handleDataChanged);
+    super.dispose();
   }
 
   Future<void> _loadData({int? preferredAccountId}) async {

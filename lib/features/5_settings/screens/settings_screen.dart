@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../6_ai_assistant/engine/local_llm_engine.dart';
+import '../../8_user_identity/models/creator_identity.dart';
 import '../services/backup_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -1030,16 +1031,19 @@ class _AboutCardState extends State<_AboutCard> {
             ],
           ),
           const SizedBox(height: 16),
-          const _AboutDetail(label: 'Pengembang', value: 'Raka Faiza Billah'),
+          const _AboutDetail(
+            label: 'Pengembang',
+            value: CreatorIdentity.attribution,
+          ),
+          const SizedBox(height: 12),
+          const _AboutDetail(
+            label: 'RF Digital Studio',
+            value: CreatorIdentity.studioDescription,
+          ),
           const SizedBox(height: 12),
           const _AboutDetail(
             label: 'Filosofi & Tujuan',
-            value:
-                'Dibuat 100% atas kendali pribadi untuk kebutuhan pribadi. '
-                'Tidak menutup kemungkinan aplikasi ini ditemukan siapa saja '
-                'jika suatu saat bocor dan tersebar online—karena itu seluruh '
-                'arsitekturnya dirancang offline-first dengan enkripsi lokal '
-                'yang ketat.',
+            value: CreatorIdentity.appPhilosophy,
           ),
         ],
       ),

@@ -90,7 +90,7 @@ class FinanceService {
     return (result.first['total'] as int?) ?? 0;
   }
 
-  Future<void> addIncome(int accountId, int amount, String reason) {
+  Future<int> addIncome(int accountId, int amount, String reason) {
     return _recordTransaction(
       accountId: accountId,
       amount: amount,
@@ -99,7 +99,7 @@ class FinanceService {
     );
   }
 
-  Future<void> addExpense(int accountId, int amount, String reason) {
+  Future<int> addExpense(int accountId, int amount, String reason) {
     return _recordTransaction(
       accountId: accountId,
       amount: amount,
@@ -108,7 +108,7 @@ class FinanceService {
     );
   }
 
-  Future<void> _recordTransaction({
+  Future<int> _recordTransaction({
     required int accountId,
     required int amount,
     required String reason,
@@ -131,7 +131,7 @@ class FinanceService {
     }
 
     final db = await _databaseHelper.database;
-    await db.transaction((txn) async {
+    return db.transaction((txn) async {
       final rows = await txn.query(
         'savings_accounts',
         columns: ['balance'],
@@ -156,7 +156,7 @@ class FinanceService {
         where: 'id = ?',
         whereArgs: [accountId],
       );
-      await txn.insert(
+      return txn.insert(
         'transactions',
         TransactionModel(
           accountId: accountId,
@@ -166,6 +166,56 @@ class FinanceService {
           createdAt: DateTime.now().toUtc(),
         ).toMap(),
       );
+    });
+  }
+
+  Future<void> undoTransaction(int accountId, int transactionId) async {
+    final db = await _databaseHelper.database;
+    await db.transaction((txn) async {
+      final transactions = await txn.query(
+        'transactions',
+        where: 'id = ? AND account_id = ?',
+        whereArgs: [transactionId, accountId],
+      );
+      if (transactions.isEmpty) {
+        throw StateError('Transaksi tidak ditemukan atau sudah dibatalkan.');
+      }
+
+      final transaction = TransactionModel.fromMap(transactions.first);
+      final accounts = await txn.query(
+        'savings_accounts',
+        columns: ['balance'],
+        where: 'id = ?',
+        whereArgs: [accountId],
+      );
+      if (accounts.isEmpty) {
+        throw StateError('Tabungan transaksi tidak ditemukan.');
+      }
+
+      final currentBalance = accounts.first['balance'] as int;
+      final newBalance = transaction.isIncome
+          ? currentBalance - transaction.amount
+          : currentBalance + transaction.amount;
+      if (newBalance < 0) {
+        throw StateError(
+          'Transaksi tidak dapat dibatalkan karena saldonya sudah digunakan.',
+        );
+      }
+
+      await txn.update(
+        'savings_accounts',
+        {'balance': newBalance},
+        where: 'id = ?',
+        whereArgs: [accountId],
+      );
+      final deletedRows = await txn.delete(
+        'transactions',
+        where: 'id = ? AND account_id = ?',
+        whereArgs: [transactionId, accountId],
+      );
+      if (deletedRows == 0) {
+        throw StateError('Transaksi tidak ditemukan atau sudah dibatalkan.');
+      }
     });
   }
 

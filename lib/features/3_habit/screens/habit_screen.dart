@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/app_data_refresh_notifier.dart';
 import '../models/habit_model.dart';
 import '../services/habit_service.dart';
 
@@ -27,6 +28,18 @@ class _HabitScreenState extends State<HabitScreen> {
     super.initState();
     _habitService = widget.habitService ?? HabitService();
     _loadHabits();
+    AppDataRefreshNotifier.instance.addListener(_handleDataChanged);
+  }
+
+  void _handleDataChanged() {
+    if (!mounted) return;
+    setState(_loadHabits);
+  }
+
+  @override
+  void dispose() {
+    AppDataRefreshNotifier.instance.removeListener(_handleDataChanged);
+    super.dispose();
   }
 
   void _loadHabits() {

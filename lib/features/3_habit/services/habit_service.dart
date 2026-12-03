@@ -96,6 +96,43 @@ class HabitService {
     });
   }
 
+  Future<void> undoEffort(int habitId, int effortNumber) async {
+    final db = await _databaseHelper.database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'habits',
+        columns: ['effort_count'],
+        where: 'id = ?',
+        whereArgs: [habitId],
+      );
+      if (rows.isEmpty) {
+        throw StateError('Habit tidak ditemukan.');
+      }
+
+      final currentCount = rows.first['effort_count'] as int;
+      if (effortNumber != currentCount) {
+        throw StateError(
+          'Upaya ini bukan catatan terbaru, jadi tidak dapat dibatalkan.',
+        );
+      }
+
+      final deletedRows = await txn.delete(
+        'habit_logs',
+        where: 'habit_id = ? AND effort_number = ?',
+        whereArgs: [habitId, effortNumber],
+      );
+      if (deletedRows == 0) {
+        throw StateError('Riwayat upaya tidak ditemukan atau sudah dihapus.');
+      }
+      await txn.update(
+        'habits',
+        {'effort_count': currentCount - 1},
+        where: 'id = ?',
+        whereArgs: [habitId],
+      );
+    });
+  }
+
   Future<List<HabitLogModel>> getHabitLogs(int habitId) async {
     final rows = await (await _databaseHelper.database).query(
       'habit_logs',
